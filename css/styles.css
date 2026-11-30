@@ -487,6 +487,18 @@ footer,
     font-size: 0.7rem;
     padding: 0.22rem 0.52rem;
   }
+  .camera-placeholder {
+    padding: 0.65rem 0.85rem;
+    font-size: 0.78rem;
+    line-height: 1.25;
+  }
+  .camera-placeholder .fs-1 {
+    font-size: 1.4rem !important;
+    margin-bottom: 0.25rem !important;
+  }
+  .camera-placeholder .small {
+    font-size: 0.72rem;
+  }
   .cv-console-box {
     height: 190px;
   }

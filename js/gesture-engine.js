@@ -483,10 +483,10 @@ export class GestureEngine {
       };
     }
 
-    // 2. Pinza pulgar (4) <-> índice (8) normalizada (tipo gesto OK 👌 con >=2 dedos restantes extendidos) -> LUZ_LED
+    // 2. Pinza pulgar (4) <-> índice (8) normalizada (tipo gesto OK 👌: dedo medio extendido y >=2 de medio/anular/meñique extendidos) -> LUZ_LED
     const pinchThresh = this.prevRightCommand === "LUZ_LED" ? cfg.pinchExitRatio : cfg.pinchEnterRatio;
     const otherThreeExtended = Number(middle.extended) + Number(ring.extended) + Number(pinky.extended);
-    if (metrics.pinchRatio <= pinchThresh && otherThreeExtended >= 2) {
+    if (metrics.pinchRatio <= pinchThresh && middle.extended && otherThreeExtended >= 2) {
       this.prevRightCommand = "LUZ_LED";
       const margin = clamp(1 - metrics.pinchRatio / cfg.pinchExitRatio, 0.6, 0.98);
       return {

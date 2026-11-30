@@ -83,8 +83,8 @@ export class CommandController {
    * DESARMADO | LOCAL | ARMADO | ENVIANDO | ERROR.
    */
   computeSystemState() {
-    if (this.inFlight && this.mode === "REMOTE") return "ENVIANDO";
     if (this.errorFlag) return "ERROR";
+    if (this.inFlight && this.mode === "REMOTE") return "ENVIANDO";
     if (!this.armed) return "DESARMADO";
     return this.mode === "REMOTE" ? "ARMADO" : "LOCAL";
   }

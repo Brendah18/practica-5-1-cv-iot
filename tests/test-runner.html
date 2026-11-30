@@ -11,17 +11,27 @@
     integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
     crossorigin="anonymous"
   />
+  <style>
+    body {
+      background: linear-gradient(155deg, #fff5fa 0%, #f5f3ff 52%, #fef2f8 100%);
+      color: #3b1c5a;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    .list-group-item {
+      border-color: rgba(236, 72, 153, 0.2);
+    }
+  </style>
 </head>
-<body class="bg-light py-4">
-  <div class="container" style="max-width: 920px;">
+<body class="py-3">
+  <div class="container" style="max-width: 960px;">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
-        <h1 class="h4 fw-bold mb-0">Suite de Pruebas Unitarias y Funcionales · Laboratorio CV IoT</h1>
+        <h1 class="h4 fw-bold mb-0" style="color: #6b21a8;">✨ Suite de Pruebas Unitarias y Funcionales · Práctica 5.1 CV IoT ✨</h1>
         <p class="small text-muted mb-0">
           Geometría con landmarks sintéticos de 21 puntos + Máquina de estados segura (<code>gesture-engine.js</code> y <code>command-controller.js</code>)
         </p>
       </div>
-      <a href="../index.html" class="btn btn-sm btn-outline-primary fw-bold">Volver al Laboratorio CV</a>
+      <a href="../index.html" class="btn btn-sm fw-bold rounded-pill" style="background: linear-gradient(135deg, #ec4899, #a855f7); color: #fff;">Volver al Laboratorio CV</a>
     </div>
 
     <div id="test-summary" class="alert alert-info fw-bold" role="status">Ejecutando pruebas...</div>
