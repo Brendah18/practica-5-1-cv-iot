@@ -1,0 +1,493 @@
+/* ==========================================================================
+   Práctica 5.1 · Laboratorio CV IoT — Tema Pastel Girly con Brillos & Estrellas ✨
+   Bootstrap 5.3 + CSS3 puro · Responsivo, alto contraste WCAG AA y accesible
+   ========================================================================== */
+
+:root {
+  --pink-50: #fff1f7;
+  --pink-100: #ffe0f0;
+  --pink-300: #f9a8d4;
+  --pink-500: #ec4899;
+  --pink-600: #db2777;
+  --lilac-50: #f8f2ff;
+  --lilac-200: #e9d5ff;
+  --lilac-500: #a855f7;
+  --lilac-700: #7e22ce;
+  --mint-100: #d1fae5;
+  --mint-700: #047857;
+  --peach-100: #ffedd5;
+  --sky-100: #e0f2fe;
+  --plum-900: #3b0764;
+  --plum-700: #581c87;
+  --cv-border: rgba(236, 72, 153, 0.28);
+  --cv-radius: 18px;
+  --cv-shadow: 0 10px 28px rgba(192, 132, 252, 0.16), 0 2px 8px rgba(244, 114, 182, 0.12);
+}
+
+html,
+body {
+  min-height: 100%;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 198, 229, 0.72) 0%, transparent 42%),
+    radial-gradient(circle at 88% 14%, rgba(216, 180, 254, 0.65) 0%, transparent 44%),
+    radial-gradient(circle at 82% 84%, rgba(165, 243, 252, 0.52) 0%, transparent 46%),
+    radial-gradient(circle at 15% 88%, rgba(254, 215, 170, 0.45) 0%, transparent 45%),
+    linear-gradient(145deg, #fff5fa 0%, #f7edff 52%, #effaff 100%);
+  background-attachment: fixed;
+  color: var(--plum-900);
+  font-family: "Quicksand", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Capa decorativa de estrellitas y brillos pastel (sin interferir con clics ni accesibilidad) */
+.sparkle-sky {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.sparkle-star {
+  position: absolute;
+  color: #f472b6;
+  opacity: 0.55;
+  filter: drop-shadow(0 0 6px rgba(244, 114, 182, 0.65));
+  animation: twinkleFloat 4.2s ease-in-out infinite;
+  user-select: none;
+}
+
+.sparkle-star.lilac {
+  color: #c084fc;
+  filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.7));
+}
+
+.sparkle-star.gold {
+  color: #fbbf24;
+  filter: drop-shadow(0 0 7px rgba(251, 191, 36, 0.75));
+}
+
+.sparkle-star.sky {
+  color: #38bdf8;
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.65));
+}
+
+@keyframes twinkleFloat {
+  0%, 100% {
+    transform: translateY(0px) scale(0.92) rotate(0deg);
+    opacity: 0.38;
+  }
+  50% {
+    transform: translateY(-7px) scale(1.16) rotate(12deg);
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sparkle-star {
+    animation: none;
+  }
+}
+
+header,
+main,
+footer,
+#banner-ssl-hint {
+  position: relative;
+  z-index: 1;
+}
+
+:focus-visible {
+  outline: 3px solid var(--pink-500) !important;
+  outline-offset: 2px;
+}
+
+/* Encabezado pastel brillante */
+.cv-header {
+  background: linear-gradient(90deg, rgba(255, 244, 251, 0.94) 0%, rgba(250, 242, 255, 0.95) 55%, rgba(240, 253, 255, 0.94) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 2px solid rgba(244, 114, 182, 0.32);
+  box-shadow: 0 4px 18px rgba(236, 72, 153, 0.12);
+}
+
+.cv-brand-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ff7eb6 0%, #c084fc 55%, #67e8f9 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(236, 72, 153, 0.35), inset 0 1px 3px rgba(255, 255, 255, 0.65);
+}
+
+.brand-title-pastel {
+  font-weight: 900;
+  background: linear-gradient(90deg, #be185d 0%, #7e22ce 55%, #0284c7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Píldoras reales de infraestructura */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.3rem 0.72rem;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(147, 51, 234, 0.08);
+}
+
+.pill-online {
+  background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  color: #065f46;
+  border-color: #6ee7b7;
+}
+
+.pill-warn {
+  background: linear-gradient(135deg, #fffbeb, #fef3c7);
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.pill-offline {
+  background: linear-gradient(135deg, #fff1f2, #ffe4e6);
+  color: #9f1239;
+  border-color: #fda4af;
+}
+
+.pill-neutral {
+  background: linear-gradient(135deg, #fdf4ff, #f3e8ff);
+  color: #581c87;
+  border-color: #d8b4fe;
+}
+
+/* Badges explícitos de los 5 estados (6.1: DESARMADO | LOCAL | ARMADO | ENVIANDO | ERROR) */
+.badge-pastel-mint {
+  background: linear-gradient(135deg, #a7f3d0, #6ee7b7);
+  color: #064e3b;
+  border: 1px solid #34d399;
+}
+
+.badge-pastel-lilac {
+  background: linear-gradient(135deg, #f3e8ff, #e9d5ff);
+  color: #581c87;
+  border: 1px solid #c084fc;
+}
+
+.badge-state-desarmado {
+  background: linear-gradient(135deg, #fce7f3, #f3e8ff);
+  color: #6b21a8;
+  border: 1.5px solid #d8b4fe;
+  font-weight: 900;
+}
+
+.badge-state-local {
+  background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+  color: #075985;
+  border: 1.5px solid #38bdf8;
+  font-weight: 900;
+}
+
+.badge-state-armado {
+  background: linear-gradient(135deg, #dcfce7, #86efac);
+  color: #14532d;
+  border: 1.5px solid #22c55e;
+  font-weight: 900;
+}
+
+.badge-state-enviando {
+  background: linear-gradient(135deg, #fef9c3, #fde047);
+  color: #713f12;
+  border: 1.5px solid #eab308;
+  font-weight: 900;
+}
+
+.badge-state-error {
+  background: linear-gradient(135deg, #ffe4e6, #fda4af);
+  color: #881337;
+  border: 1.5px solid #f43f5e;
+  font-weight: 900;
+}
+
+/* Tarjetas glassmorphism pastel con borde perlado */
+.cv-card {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 2px solid var(--cv-border);
+  border-radius: var(--cv-radius);
+  box-shadow: var(--cv-shadow);
+  overflow: hidden;
+}
+
+.cv-card-header {
+  padding: 0.72rem 1rem;
+  background: linear-gradient(90deg, rgba(255, 241, 247, 0.92) 0%, rgba(248, 242, 255, 0.92) 100%);
+  border-bottom: 1.5px solid rgba(244, 114, 182, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.cv-card-title {
+  font-size: 0.94rem;
+  font-weight: 900;
+  margin: 0;
+  color: #6b21a8;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* Botones pastel glossy */
+.btn-kawaii-pink {
+  background: linear-gradient(135deg, #f472b6 0%, #c084fc 100%);
+  border: 1.5px solid #ec4899;
+  color: #ffffff;
+  font-weight: 800;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(236, 72, 153, 0.28);
+}
+
+.btn-kawaii-pink:hover,
+.btn-kawaii-pink:focus-visible {
+  background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
+  color: #ffffff;
+  border-color: #db2777;
+}
+
+.btn-kawaii-soft {
+  background: linear-gradient(135deg, #fff1f7 0%, #f5f3ff 100%);
+  border: 1.5px solid rgba(192, 132, 252, 0.45);
+  color: #6b21a8;
+  font-weight: 800;
+  border-radius: 999px;
+}
+
+.btn-kawaii-soft:hover,
+.btn-kawaii-soft:focus-visible {
+  background: linear-gradient(135deg, #ffe0f0 0%, #ede9fe 100%);
+  color: #4c1d95;
+  border-color: #ec4899;
+}
+
+/* Escenario de cámara + Canvas */
+.camera-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: radial-gradient(circle at center, #2d144a 0%, #160929 100%);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2.5px solid rgba(244, 114, 182, 0.48);
+  box-shadow: inset 0 0 28px rgba(244, 114, 182, 0.16), 0 6px 20px rgba(168, 85, 247, 0.18);
+}
+
+.camera-video,
+.camera-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.camera-video.video-mirrored {
+  transform: scaleX(-1);
+}
+
+.camera-canvas {
+  pointer-events: none;
+  z-index: 2;
+}
+
+.camera-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1.25rem;
+  background:
+    radial-gradient(circle at 25% 25%, rgba(244, 114, 182, 0.2) 0%, transparent 45%),
+    radial-gradient(circle at 75% 75%, rgba(192, 132, 252, 0.22) 0%, transparent 45%),
+    rgba(28, 12, 52, 0.92);
+  color: #fdf2f8;
+}
+
+/* Botón DETENER prioritario (contraste alto + estilo joya frambuesa) */
+.btn-stop-priority {
+  background: linear-gradient(135deg, #fb7185 0%, #e11d48 55%, #9f1239 100%);
+  color: #ffffff;
+  border: 2px solid #9f1239;
+  border-radius: 999px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  box-shadow: 0 6px 18px rgba(225, 29, 72, 0.36);
+}
+
+.btn-stop-priority:hover,
+.btn-stop-priority:focus-visible {
+  background: linear-gradient(135deg, #f43f5e 0%, #be123c 100%);
+  color: #ffffff;
+}
+
+/* Cadena separada de 4 etapas */
+.stage-card {
+  background: linear-gradient(160deg, #ffffff 0%, #fff5fa 65%, #f8f2ff 100%);
+  border: 1.5px solid rgba(244, 114, 182, 0.3);
+  border-radius: 14px;
+  padding: 0.7rem 0.8rem;
+  height: 100%;
+  box-shadow: 0 3px 10px rgba(236, 72, 153, 0.07);
+}
+
+.stage-label {
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #be185d;
+  margin-bottom: 0.2rem;
+}
+
+.stage-value {
+  font-size: 0.93rem;
+  font-weight: 900;
+  color: #3b0764;
+  word-break: break-word;
+}
+
+.stage-sub {
+  font-size: 0.74rem;
+  color: #5b4b72;
+  margin-top: 0.2rem;
+  line-height: 1.28;
+}
+
+/* Paneles de mano izquierda / derecha */
+.hand-metric-box {
+  background: linear-gradient(160deg, #ffffff 0%, #fff9fc 100%);
+  border: 1.5px solid rgba(192, 132, 252, 0.28);
+  border-radius: 14px;
+  padding: 0.7rem 0.85rem;
+  height: 100%;
+}
+
+.hand-metric-box.hand-left {
+  border-left: 5px solid #38bdf8;
+}
+
+.hand-metric-box.hand-right {
+  border-left: 5px solid #f472b6;
+}
+
+/* Sliders en rosa pastel */
+.form-range::-webkit-slider-thumb {
+  background: linear-gradient(135deg, #ec4899, #a855f7);
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(236, 72, 153, 0.45);
+}
+
+.form-range::-moz-range-thumb {
+  background: linear-gradient(135deg, #ec4899, #a855f7);
+  border: 2px solid #ffffff;
+}
+
+/* Mapa SVG de 21 landmarks */
+.landmark-map-wrap {
+  background: linear-gradient(145deg, #fff5fa 0%, #f5f3ff 100%);
+  border: 1.5px dashed rgba(236, 72, 153, 0.4);
+  border-radius: 14px;
+  padding: 0.65rem;
+}
+
+/* Consola estrellada acotada */
+.cv-console-box {
+  background: linear-gradient(165deg, #240f3b 0%, #150924 100%);
+  color: #fdf2f8;
+  border: 1.5px solid rgba(244, 114, 182, 0.35);
+  border-radius: 14px;
+  padding: 0.65rem 0.8rem;
+  height: 230px;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  line-height: 1.42;
+}
+
+.console-line {
+  display: flex;
+  gap: 0.45rem;
+  padding: 0.18rem 0;
+  border-bottom: 1px solid rgba(244, 114, 182, 0.14);
+  word-break: break-word;
+}
+
+.console-time {
+  color: #d8b4fe;
+  flex-shrink: 0;
+}
+
+.console-level {
+  font-weight: 800;
+  min-width: 58px;
+  flex-shrink: 0;
+}
+
+.console-info .console-level { color: #7dd3fc; }
+.console-success .console-level { color: #6ee7b7; }
+.console-warn .console-level { color: #fde047; }
+.console-error .console-level { color: #fda4af; }
+
+/* Tabla de gestos pastel */
+.gesture-table th {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #7e22ce;
+  background: linear-gradient(90deg, #fff1f7, #f5f3ff);
+}
+
+.gesture-table td {
+  font-size: 0.81rem;
+  vertical-align: middle;
+}
+
+.gesture-table tbody tr:hover {
+  background-color: #fff5fa;
+}
+
+/* Pie de página pastel */
+.cv-footer {
+  background: linear-gradient(90deg, rgba(255, 241, 247, 0.92), rgba(245, 243, 255, 0.92), rgba(236, 254, 255, 0.92));
+  border-top: 1.5px solid rgba(244, 114, 182, 0.28);
+  font-size: 0.8rem;
+  color: #6b21a8;
+}
+
+@media (max-width: 576px) {
+  .status-pill {
+    font-size: 0.7rem;
+    padding: 0.22rem 0.52rem;
+  }
+  .cv-console-box {
+    height: 190px;
+  }
+}
