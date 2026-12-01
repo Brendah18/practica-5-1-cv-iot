@@ -239,6 +239,10 @@ class CvLabApp {
       this.controller.setTimings({ lossTimeoutMs: val });
     });
 
+    this.ui.el.chkLatchMode?.addEventListener("change", (e) => {
+      this.controller.setLatchMode(Boolean(e.target.checked));
+    });
+
     this.ui.el.rangeTiltDeg?.addEventListener("input", (e) => {
       const val = Number(e.target.value);
       if (this.ui.el.valTiltDeg) this.ui.el.valTiltDeg.textContent = `±${val}°`;
@@ -409,6 +413,7 @@ class CvLabApp {
             );
             this.ui.renderVisionEvaluation(evalResult);
             this.controller.processFrame(evalResult, nowMs);
+            this.ui.renderLatchAndConfirmBar(this.controller.getSnapshot());
 
             // Cálculo ligero de FPS reales de inferencia
             this.fpsSamples.push(nowMs);
@@ -477,11 +482,13 @@ class CvLabApp {
         priorityImmediate: true,
         gestureLabel: "Conflicto simulado: ADELANTE + SUBIR_BRAZO",
         heuristicScore: 0.95,
-        reason: "Prueba de conflicto simultáneo (izq. + der.) → STOP inmediato",
+        reason: "Prueba de conflicto simultáneo (izq. + der.) → STOP rápido",
         hands: { LEFT: null, RIGHT: null },
       };
       this.ui.renderVisionEvaluation(fakeConflict);
       this.controller.processFrame(fakeConflict, t0);
+      this.controller.processFrame(fakeConflict, t0 + this.controller.stopConfirmMs + 15);
+      this.ui.renderLatchAndConfirmBar(this.controller.getSnapshot());
       return;
     }
 
@@ -497,7 +504,14 @@ class CvLabApp {
       };
       this.ui.renderVisionEvaluation(noHands);
       this.controller.processFrame(noHands, t0);
-      this.controller.processFrame(noHands, t0 + this.controller.lossTimeoutMs + 20);
+      const res = this.controller.processFrame(noHands, t0 + this.controller.lossTimeoutMs + 20);
+      if (res.action === "LATCH_RETAINED") {
+        this.ui.log(
+          "info",
+          `[RETENCIÓN ACTIVA] Sin manos: se mantiene "${res.command}" sin enviar DETENER automático.`
+        );
+      }
+      this.ui.renderLatchAndConfirmBar(this.controller.getSnapshot());
       return;
     }
 
@@ -506,13 +520,15 @@ class CvLabApp {
         command: "DETENER",
         status: "PRIORITY_STOP",
         priorityImmediate: true,
-        gestureLabel: "Ambos puños simulados (STOP prioritario)",
+        gestureLabel: "Puño cerrado simulado (STOP 120 ms)",
         heuristicScore: 0.99,
-        reason: "Paro prioritario inmediato (ambos puños)",
+        reason: "Puño cerrado (paro rápido 120 ms)",
         hands: { LEFT: null, RIGHT: null },
       };
       this.ui.renderVisionEvaluation(fist);
       this.controller.processFrame(fist, t0);
+      this.controller.processFrame(fist, t0 + this.controller.stopConfirmMs + 15);
+      this.ui.renderLatchAndConfirmBar(this.controller.getSnapshot());
       return;
     }
 
@@ -526,9 +542,10 @@ class CvLabApp {
       hands: { LEFT: null, RIGHT: null },
     };
     this.ui.renderVisionEvaluation(activeEval);
-    // Simular estabilidad completa >= stableConfirmMs (2 fotogramas espaciados)
+    // Simular estabilidad completa >= stableConfirmMs (350 ms predeterminado)
     this.controller.processFrame(activeEval, t0);
     this.controller.processFrame(activeEval, t0 + this.controller.stableConfirmMs + 15);
+    this.ui.renderLatchAndConfirmBar(this.controller.getSnapshot());
   }
 }
 

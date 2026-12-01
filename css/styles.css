@@ -331,6 +331,46 @@ footer,
   color: #fdf2f8;
 }
 
+/* Indicador visual de confirmación (350 ms / 120 ms STOP) y estado retenido */
+.latch-banner {
+  background: linear-gradient(135deg, #fff5fa 0%, #f5f3ff 100%);
+  border: 1.5px solid rgba(236, 72, 153, 0.34);
+  border-radius: 14px;
+  padding: 0.55rem 0.85rem;
+  box-shadow: 0 3px 10px rgba(168, 85, 247, 0.08);
+}
+
+.latch-banner.latch-active {
+  background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%);
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.latch-banner.latch-stopped {
+  background: linear-gradient(135deg, #fff1f2 0%, #fdf2f8 100%);
+  border-color: rgba(244, 63, 94, 0.4);
+}
+
+.latch-progress {
+  height: 8px;
+  border-radius: 999px;
+  background-color: rgba(192, 132, 252, 0.22);
+  overflow: hidden;
+}
+
+.latch-progress-bar {
+  background: linear-gradient(90deg, #ec4899 0%, #a855f7 100%);
+  border-radius: 999px;
+  transition: width 60ms linear;
+}
+
+.latch-progress-bar.bar-stop {
+  background: linear-gradient(90deg, #fb7185 0%, #e11d48 100%);
+}
+
+.latch-progress-bar.bar-latched {
+  background: linear-gradient(90deg, #34d399 0%, #059669 100%);
+}
+
 /* Botón DETENER prioritario (contraste alto + estilo joya frambuesa) */
 .btn-stop-priority {
   background: linear-gradient(135deg, #fb7185 0%, #e11d48 55%, #9f1239 100%);

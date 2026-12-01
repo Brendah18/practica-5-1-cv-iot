@@ -76,6 +76,11 @@ export class UiController {
       badgeArmState: document.getElementById("badge-arm-state"),
       badgeSystemState: document.getElementById("badge-system-state"),
       lblCalibrationState: document.getElementById("lbl-calibration-state"),
+      latchBanner: document.getElementById("latch-banner"),
+      lblLatchStatus: document.getElementById("lbl-latch-status"),
+      lblConfirmStatus: document.getElementById("lbl-confirm-status"),
+      barConfirmProgress: document.getElementById("bar-confirm-progress"),
+      chkLatchMode: document.getElementById("chk-latch-mode"),
 
       // Telemetría de manos (Izquierda / Derecha) con coordenadas x,y,z
       leftHandBadge: document.getElementById("left-hand-badge"),
@@ -482,6 +487,90 @@ export class UiController {
       if (this.el.stageWsDetail) {
         this.el.stageWsDetail.textContent =
           "Conecta WSS para observar eventos en vivo (confirmación de red, no movimiento físico)";
+      }
+    }
+
+    if (this.el.chkLatchMode) {
+      this.el.chkLatchMode.checked = Boolean(snap.latchMode);
+    }
+
+    this.renderLatchAndConfirmBar(snap);
+  }
+
+  /**
+   * Renderiza la barra de progreso de Hold-Time Debounce (350 ms / 120 ms STOP)
+   * y el estado fijo del comando enclavado ("COMANDO ACTIVO (RETENIDO): ...").
+   */
+  renderLatchAndConfirmBar(snap) {
+    if (!snap) return;
+    const prog = snap.confirmProgress || { active: false, percent: 0 };
+    const latched = snap.ultimoComandoEnviado;
+
+    if (this.el.latchBanner) {
+      this.el.latchBanner.classList.remove("latch-active", "latch-stopped");
+      if (latched && latched !== "DETENER") {
+        this.el.latchBanner.classList.add("latch-active");
+      } else if (latched === "DETENER") {
+        this.el.latchBanner.classList.add("latch-stopped");
+      }
+    }
+
+    if (this.el.lblLatchStatus) {
+      if (latched && latched !== "DETENER") {
+        this.el.lblLatchStatus.textContent = snap.latchMode
+          ? `COMANDO ACTIVO (RETENIDO): ${latched}`
+          : `COMANDO ACTIVO: ${latched}`;
+      } else if (latched === "DETENER") {
+        this.el.lblLatchStatus.textContent = "COMANDO ACTIVO (RETENIDO): DETENER (Paro seguro)";
+      } else {
+        this.el.lblLatchStatus.textContent = `SIN COMANDO ACTIVO · Mantén un gesto ${snap.stableConfirmMs || 350} ms para confirmar (puño ${snap.stopConfirmMs || 120} ms)`;
+      }
+    }
+
+    if (this.el.lblConfirmStatus) {
+      if (prog.active && prog.command) {
+        this.el.lblConfirmStatus.textContent = prog.isStop
+          ? `Confirmando STOP: DETENER... (${prog.elapsedMs}/${prog.thresholdMs} ms)`
+          : `Confirmando: ${prog.command}... (${prog.elapsedMs}/${prog.thresholdMs} ms)`;
+        this.el.lblConfirmStatus.className = prog.isStop
+          ? "badge bg-danger rounded-pill"
+          : "badge rounded-pill";
+        if (!prog.isStop) {
+          this.el.lblConfirmStatus.style.background = "#be185d";
+          this.el.lblConfirmStatus.style.color = "#ffffff";
+        } else {
+          this.el.lblConfirmStatus.style.background = "";
+          this.el.lblConfirmStatus.style.color = "";
+        }
+      } else if (latched && latched !== "DETENER") {
+        this.el.lblConfirmStatus.style.background = "";
+        this.el.lblConfirmStatus.style.color = "";
+        this.el.lblConfirmStatus.textContent = `Estado retenido: ${latched}`;
+        this.el.lblConfirmStatus.className = "badge badge-pastel-mint rounded-pill";
+      } else if (latched === "DETENER") {
+        this.el.lblConfirmStatus.style.background = "";
+        this.el.lblConfirmStatus.style.color = "";
+        this.el.lblConfirmStatus.textContent = "Detenido (13 · DETENER)";
+        this.el.lblConfirmStatus.className = "badge bg-danger rounded-pill";
+      } else {
+        this.el.lblConfirmStatus.style.background = "";
+        this.el.lblConfirmStatus.style.color = "";
+        this.el.lblConfirmStatus.textContent = "En espera";
+        this.el.lblConfirmStatus.className = "badge badge-pastel-lilac rounded-pill";
+      }
+    }
+
+    if (this.el.barConfirmProgress) {
+      const pct = prog.active ? prog.percent : latched ? 100 : 0;
+      this.el.barConfirmProgress.style.width = `${pct}%`;
+      this.el.barConfirmProgress.parentElement?.setAttribute("aria-valuenow", String(pct));
+      this.el.barConfirmProgress.classList.remove("bar-stop", "bar-latched");
+      if (prog.active && prog.isStop) {
+        this.el.barConfirmProgress.classList.add("bar-stop");
+      } else if (!prog.active && latched && latched !== "DETENER") {
+        this.el.barConfirmProgress.classList.add("bar-latched");
+      } else if (!prog.active && latched === "DETENER") {
+        this.el.barConfirmProgress.classList.add("bar-stop");
       }
     }
   }

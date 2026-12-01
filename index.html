@@ -164,6 +164,19 @@
               </div>
             </div>
 
+            <!-- INDICADOR VISUAL: CONFIRMACIÓN (350 ms / 120 ms STOP) Y ESTADO RETENIDO -->
+            <div id="latch-banner" class="latch-banner mb-2" role="status" aria-live="polite">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                <div id="lbl-latch-status" class="fw-bold small" style="color: #4c1d95;">
+                  SIN COMANDO ACTIVO · Mantén un gesto 350 ms para confirmar (puño 120 ms)
+                </div>
+                <span id="lbl-confirm-status" class="badge badge-pastel-lilac rounded-pill">En espera</span>
+              </div>
+              <div class="progress latch-progress" role="progressbar" aria-label="Progreso de confirmación de gesto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="bar-confirm-progress" class="progress-bar latch-progress-bar" style="width: 0%;"></div>
+              </div>
+            </div>
+
             <!-- 5 ESTADOS EXPLÍCITOS (6.1) + CALIBRACIÓN + BOTÓN PRIORITARIO DETENER -->
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top" style="border-color: rgba(244, 114, 182, 0.25) !important;">
               <div class="d-flex flex-wrap align-items-center gap-2">
@@ -290,18 +303,27 @@
             <div class="row g-3">
               <div class="col-12 col-sm-6">
                 <label for="range-stable-ms" class="form-label small fw-bold d-flex justify-content-between mb-1">
-                  <span>Confirmación estable</span>
-                  <span id="val-stable-ms" style="color: #be185d;">250 ms</span>
+                  <span>Confirmación estable (01–12)</span>
+                  <span id="val-stable-ms" style="color: #be185d;">350 ms</span>
                 </label>
-                <input id="range-stable-ms" type="range" class="form-range" min="100" max="600" step="25" value="250" />
+                <input id="range-stable-ms" type="range" class="form-range" min="150" max="700" step="25" value="350" />
               </div>
 
               <div class="col-12 col-sm-6">
                 <label for="range-loss-ms" class="form-label small fw-bold d-flex justify-content-between mb-1">
-                  <span>Pérdida / ambiguo → STOP</span>
+                  <span>Auto-STOP si desactivas retención</span>
                   <span id="val-loss-ms" class="text-danger">200 ms</span>
                 </label>
                 <input id="range-loss-ms" type="range" class="form-range" min="100" max="500" step="25" value="200" />
+              </div>
+
+              <div class="col-12">
+                <div class="form-check form-switch small">
+                  <input class="form-check-input" type="checkbox" role="switch" id="chk-latch-mode" checked />
+                  <label class="form-check-label fw-bold" for="chk-latch-mode" style="color: #581c87;">
+                    Enclavamiento de Estado Único (Retener comando al bajar la mano · STOP solo con puño 120 ms o botón)
+                  </label>
+                </div>
               </div>
 
               <div class="col-12 col-sm-6">
