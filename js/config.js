@@ -33,9 +33,9 @@ export const MEDIAPIPE_CONFIG = Object.freeze({
   HAND_LANDMARKER_MODEL_URL:
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
   NUM_HANDS: 2,
-  MIN_HAND_DETECTION_CONFIDENCE: 0.55,
-  MIN_HAND_PRESENCE_CONFIDENCE: 0.55,
-  MIN_TRACKING_CONFIDENCE: 0.5,
+  MIN_HAND_DETECTION_CONFIDENCE: 0.65,
+  MIN_HAND_PRESENCE_CONFIDENCE: 0.65,
+  MIN_TRACKING_CONFIDENCE: 0.6,
 });
 
 /**
@@ -106,9 +106,10 @@ export const KNOWN_WS_EVENTS = Object.freeze([
 export const SAFETY_DEFAULTS = Object.freeze({
   ORIGIN_TAG: "CV-LAB",
   ORIGIN_STOP_TAG: "PRIORIDAD-DETENER",
-  STABLE_CONFIRM_MS: 350,
-  STOP_CONFIRM_MS: 120,
+  STABLE_CONFIRM_MS: 450,
+  STOP_CONFIRM_MS: 150,
   LATCH_MODE_DEFAULT: true,
+  MAX_PALM_VELOCITY_PER_SEC: 0.75,
   TRACKING_LOSS_STOP_MS: 200,
   DISCRETE_COOLDOWN_MS: 900,
   FETCH_TIMEOUT_MS: 8000,
@@ -122,14 +123,17 @@ export const SAFETY_DEFAULTS = Object.freeze({
 
 export const GESTURE_DEFAULTS = Object.freeze({
   mirroredInput: true,
-  // Umbrales angulares (grados) respecto al ángulo calibrado de la palma izquierda (0 -> 9)
-  tiltEnterDeg: 22,
-  tiltExitDeg: 15,
-  // Umbrales verticales (coordenadas normalizadas 0..1) respecto al centro calibrado (landmark 9)
-  verticalEnterNorm: 0.09,
-  verticalExitNorm: 0.06,
-  // Escala relativa de palma para empuje frontal (opcional al acercar palma)
-  forwardScaleEnter: 1.28,
+  // Filtro anti-movimientos ajenos: ignora manos muy lejanas o cortadas en el borde
+  minPalmSize: 0.105,
+  edgeMargin: 0.045,
+  // Umbrales angulares más firmes (grados) respecto al ángulo calibrado de la palma izquierda (0 -> 9)
+  tiltEnterDeg: 25,
+  tiltExitDeg: 17,
+  // Zona muerta vertical más amplia (coordenadas normalizadas 0..1) respecto al centro calibrado (landmark 9)
+  verticalEnterNorm: 0.12,
+  verticalExitNorm: 0.075,
+  // Escala relativa de palma para empuje frontal (evita falsos disparos al inclinarse levemente)
+  forwardScaleEnter: 1.42,
   // Umbral normalizado pulgar (4) <-> índice (8) dividido entre tamaño de palma dist(0, 9)
   pinchEnterRatio: 0.38,
   pinchExitRatio: 0.48,

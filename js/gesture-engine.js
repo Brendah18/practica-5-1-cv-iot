@@ -627,9 +627,29 @@ export class GestureEngine {
 
     let leftHand = null;
     let rightHand = null;
+    const ignoredHands = [];
+    const minPalm = Number(this.config.minPalmSize ?? 0.105);
+    const margin = Number(this.config.edgeMargin ?? 0.045);
+
     for (const h of normalizedList) {
+      const metrics = extractHandMetrics(h.landmarks, this.config);
+      const pc = metrics.palmCenter;
+      const tooFar = minPalm > 0 && metrics.palmSize < minPalm;
+      const atEdge =
+        margin > 0 &&
+        (pc.x < margin || pc.x > 1 - margin || pc.y < margin || pc.y > 1 - margin);
+
+      // Filtro anti-movimientos ajenos: ignora manos de fondo/muy lejanas o cortadas en el borde
+      if (tooFar || atEdge) {
+        ignoredHands.push({
+          physicalSide: h.physicalSide,
+          reason: tooFar ? "TOO_FAR" : "AT_EDGE",
+          palmSize: metrics.palmSize,
+        });
+        continue;
+      }
+
       if (h.physicalSide === "LEFT" && !leftHand) {
-        const metrics = extractHandMetrics(h.landmarks, this.config);
         leftHand = {
           ...this.classifyLeftHand(metrics),
           physicalSide: "LEFT",
@@ -637,7 +657,6 @@ export class GestureEngine {
           landmarks: h.landmarks,
         };
       } else if (h.physicalSide === "RIGHT" && !rightHand) {
-        const metrics = extractHandMetrics(h.landmarks, this.config);
         rightHand = {
           ...this.classifyRightHand(metrics),
           physicalSide: "RIGHT",
@@ -651,6 +670,27 @@ export class GestureEngine {
     if (!rightHand) this.prevRightCommand = null;
 
     const hands = { LEFT: leftHand, RIGHT: rightHand };
+
+    // Si solo había manos lejanas o en el borde, ignorar limpiamente sin disparar comandos
+    if (!leftHand && !rightHand && ignoredHands.length > 0) {
+      const firstIgnored = ignoredHands[0];
+      return {
+        command: null,
+        status: "NEUTRAL",
+        priorityImmediate: false,
+        gestureLabel:
+          firstIgnored.reason === "TOO_FAR"
+            ? "Mano muy lejos (ignorada)"
+            : "Mano en el borde (ignorada)",
+        heuristicScore: 0,
+        reason:
+          firstIgnored.reason === "TOO_FAR"
+            ? "Filtro anti-movimientos ajenos: acerca tu mano a la cámara"
+            : "Filtro anti-movimientos ajenos: centra tu mano dentro del cuadro",
+        ignoredHands,
+        hands,
+      };
+    }
 
     // 1. PRIORIDAD MÁXIMA INMEDIATA: Ambos puños cerrados
     if (leftHand?.metrics?.isFist && rightHand?.metrics?.isFist) {
@@ -767,5 +807,255 @@ export function evaluateGesturePure(rawHands, options = {}) {
       prevLeftCommand: temp.prevLeftCommand,
       prevRightCommand: temp.prevRightCommand,
     },
+  };
+}
+
+/**
+ * Guía visual interactiva de los 13 movimientos (en lenguaje humano claro, sin jerga matemática).
+ */
+export const GESTURE_COACH_GUIDE = Object.freeze([
+  Object.freeze({ id: "01", command: "ADELANTE",          hand: "LEFT",  emoji: "⬆️", shortName: "Adelante",       cue: "Mano IZQUIERDA abierta arriba del círculo" }),
+  Object.freeze({ id: "02", command: "ATRAS",             hand: "LEFT",  emoji: "⬇️", shortName: "Atrás",          cue: "Mano IZQUIERDA abierta abajo del círculo" }),
+  Object.freeze({ id: "03", command: "GIRAR_IZQUIERDA",   hand: "LEFT",  emoji: "↖️", shortName: "Girar Izq.",     cue: "Mano IZQUIERDA abierta inclinada a la izq." }),
+  Object.freeze({ id: "04", command: "GIRAR_DERECHA",     hand: "LEFT",  emoji: "↗️", shortName: "Girar Der.",     cue: "Mano IZQUIERDA abierta inclinada a la der." }),
+  Object.freeze({ id: "05", command: "MOVER_IZQUIERDA",   hand: "RIGHT", emoji: "🤟", shortName: "Mover Izq.",     cue: "Mano DERECHA: 3 dedos (índice+medio+anular)" }),
+  Object.freeze({ id: "06", command: "MOVER_DERECHA",     hand: "RIGHT", emoji: "🖖", shortName: "Mover Der.",     cue: "Mano DERECHA: 4 dedos largos (pulgar guardado)" }),
+  Object.freeze({ id: "07", command: "SUBIR_BRAZO",       hand: "RIGHT", emoji: "☝️", shortName: "Subir Brazo",    cue: "Mano DERECHA: solo 1 dedo (índice arriba)" }),
+  Object.freeze({ id: "08", command: "BAJAR_BRAZO",       hand: "RIGHT", emoji: "✌️", shortName: "Bajar Brazo",    cue: "Mano DERECHA: 2 dedos (índice + medio)" }),
+  Object.freeze({ id: "09", command: "LUZ_LED",           hand: "RIGHT", emoji: "👌", shortName: "Luz / LED",      cue: "Mano DERECHA: seña OK (pulgar+índice juntos)" }),
+  Object.freeze({ id: "10", command: "ACTIVAR_SONIDO",    hand: "RIGHT", emoji: "👍", shortName: "Sonido ON",      cue: "Mano DERECHA: solo pulgar arriba" }),
+  Object.freeze({ id: "11", command: "DESACTIVAR_SONIDO", hand: "RIGHT", emoji: "👎", shortName: "Sonido OFF",     cue: "Mano DERECHA: solo pulgar abajo" }),
+  Object.freeze({ id: "12", command: "CONTROL_REMOTO",    hand: "RIGHT", emoji: "🖐️", shortName: "Velocidad",      cue: "Mano DERECHA: 5 dedos bien abiertos" }),
+  Object.freeze({ id: "13", command: "DETENER",           hand: "BOTH",  emoji: "✊", shortName: "Detener (STOP)", cue: "Puño cerrado (150 ms) o botón DETENER" }),
+]);
+
+/**
+ * Genera retroalimentación en tiempo real y en lenguaje claro para saber si estás haciendo bien cada gesto.
+ */
+export function getCoachFeedback(evalResult, targetCommand = null, thresholds = GESTURE_DEFAULTS, controllerSnap = null) {
+  const prog = controllerSnap?.confirmProgress;
+  const latched = controllerSnap?.ultimoComandoEnviado;
+  const movingFast = Boolean(controllerSnap?.movingTooFast);
+  const guideItem = targetCommand ? GESTURE_COACH_GUIDE.find((g) => g.command === targetCommand) : null;
+
+  if (movingFast) {
+    return {
+      tone: "warn",
+      matched: false,
+      title: "✋ Mantén tu mano quieta un instante",
+      hint: "Movimiento rápido ignorado (filtro anti-movimientos ajenos). Sostén la postura firme.",
+    };
+  }
+
+  if (evalResult?.ignoredHands?.length > 0 && !evalResult.hands?.LEFT && !evalResult.hands?.RIGHT) {
+    const why = evalResult.ignoredHands[0].reason;
+    return {
+      tone: "warn",
+      matched: false,
+      title: why === "TOO_FAR" ? "📏 Acerca tu mano a la cámara" : "🎯 Centra tu mano en el cuadro",
+      hint:
+        why === "TOO_FAR"
+          ? "Tu mano está lejos (filtro anti-movimientos ajenos la ignora). Acércala al frente."
+          : "Tu mano está muy cerca del borde de la pantalla. Muévela hacia el centro.",
+    };
+  }
+
+  // Modo Práctica Guiada (usuario seleccionó un movimiento específico en la guía)
+  if (guideItem) {
+    const detectedCmd = evalResult?.command || null;
+    if (detectedCmd === guideItem.command) {
+      if (latched === guideItem.command) {
+        return {
+          tone: "success",
+          matched: true,
+          title: `✅ ¡Excelente! ${guideItem.id} · ${guideItem.shortName} confirmado`,
+          hint: "Ya lo dominas y quedó activo/retenido. Puedes bajar la mano o elegir otro gesto para practicar.",
+        };
+      }
+      if (prog?.active && prog.command === guideItem.command) {
+        return {
+          tone: "confirming",
+          matched: true,
+          title: `✨ ¡Bien! Mantén ${guideItem.id} · ${guideItem.shortName} quieto (${prog.percent}%)`,
+          hint: `Sostén la postura sin moverla (${prog.elapsedMs}/${prog.thresholdMs} ms)...`,
+        };
+      }
+      return {
+        tone: "success",
+        matched: true,
+        title: `✅ ¡Postura correcta para ${guideItem.id} · ${guideItem.shortName}!`,
+        hint: "Mantén esa postura firme medio segundo para confirmarla.",
+      };
+    }
+
+    const left = evalResult?.hands?.LEFT;
+    const right = evalResult?.hands?.RIGHT;
+
+    if (!left && !right) {
+      return {
+        tone: "guide",
+        matched: false,
+        title: `🎯 Practicando ${guideItem.id} · ${guideItem.shortName} ${guideItem.emoji}`,
+        hint: `${guideItem.cue}. Muestra tu mano frente a la cámara.`,
+      };
+    }
+
+    if (guideItem.hand === "LEFT") {
+      if (!left && right) {
+        return {
+          tone: "warn",
+          matched: false,
+          title: `🔄 Cambia a tu mano IZQUIERDA (${guideItem.id} · ${guideItem.shortName})`,
+          hint: "Ahora estás mostrando tu mano DERECHA. Baja la derecha y levanta tu mano IZQUIERDA abierta.",
+        };
+      }
+      if (left && right) {
+        return {
+          tone: "warn",
+          matched: false,
+          title: "☝️ Usa solo tu mano IZQUIERDA",
+          hint: "Baja tu mano derecha para evitar conflicto y deja solo la IZQUIERDA abierta.",
+        };
+      }
+      if (left && left.metrics.fourFingerExtendedCount < 3) {
+        return {
+          tone: "warn",
+          matched: false,
+          title: `✋ Abre bien tu mano IZQUIERDA (${guideItem.shortName})`,
+          hint: `Solo tienes ${left.metrics.fourFingerExtendedCount} dedos largos estirados; abre la palma completa.`,
+        };
+      }
+      const d = left?.details || {};
+      const tiltNeed = thresholds?.tiltEnterDeg ?? 25;
+      const vertNeed = thresholds?.verticalEnterNorm ?? 0.12;
+      if (guideItem.command === "ADELANTE") {
+        return {
+          tone: "guide",
+          matched: false,
+          title: `⬆️ Sube un poco más tu mano IZQUIERDA`,
+          hint: `Llevas altura ${d.verticalOffset ?? 0} (necesitas ≥ +${vertNeed}). Sube la palma por encima del círculo morado con dedos derechitos.`,
+        };
+      }
+      if (guideItem.command === "ATRAS") {
+        return {
+          tone: "guide",
+          matched: false,
+          title: `⬇️ Baja un poco más tu mano IZQUIERDA`,
+          hint: `Llevas altura ${d.verticalOffset ?? 0} (necesitas ≤ -${vertNeed}). Baja la palma por debajo del círculo o apunta los dedos hacia abajo.`,
+        };
+      }
+      if (guideItem.command === "GIRAR_IZQUIERDA") {
+        return {
+          tone: "guide",
+          matched: false,
+          title: `↖️ Inclina más a la IZQUIERDA`,
+          hint: `Inclinación actual ${d.deltaAngleDeg ?? 0}° (llega a ≤ -${tiltNeed}°). Gira tu palma como volante hacia la izquierda.`,
+        };
+      }
+      if (guideItem.command === "GIRAR_DERECHA") {
+        return {
+          tone: "guide",
+          matched: false,
+          title: `↗️ Inclina más a la DERECHA`,
+          hint: `Inclinación actual ${d.deltaAngleDeg ?? 0}° (llega a ≥ +${tiltNeed}°). Gira tu palma como volante hacia la derecha.`,
+        };
+      }
+    }
+
+    if (guideItem.hand === "RIGHT") {
+      if (!right && left) {
+        return {
+          tone: "warn",
+          matched: false,
+          title: `🔄 Cambia a tu mano DERECHA (${guideItem.id} · ${guideItem.shortName})`,
+          hint: "Ahora muestras la mano IZQUIERDA. Baja la izquierda y usa tu mano DERECHA.",
+        };
+      }
+      if (left && right) {
+        return {
+          tone: "warn",
+          matched: false,
+          title: "☝️ Usa solo tu mano DERECHA",
+          hint: "Baja tu mano izquierda para evitar conflicto y deja solo la DERECHA.",
+        };
+      }
+      if (right) {
+        const m = right.metrics;
+        if (guideItem.command === "LUZ_LED") {
+          return {
+            tone: "guide",
+            matched: false,
+            title: "👌 Junta más pulgar e índice (seña OK)",
+            hint: `Pinza actual ${m.pinchRatio} (llega a ≤ ${thresholds?.pinchEnterRatio ?? 0.38}) y mantén estirados dedo medio, anular y meñique.`,
+          };
+        }
+        if (guideItem.command === "ACTIVAR_SONIDO" || guideItem.command === "DESACTIVAR_SONIDO") {
+          const dirTxt = guideItem.command === "ACTIVAR_SONIDO" ? "ARRIBA 👍" : "ABAJO 👎";
+          return {
+            tone: "guide",
+            matched: false,
+            title: `Cierra los 4 dedos y apunta el pulgar hacia ${dirTxt}`,
+            hint: `Tienes ${m.fourFingerExtendedCount} dedos largos abiertos; ciérralos en puño dejando solo el pulgar hacia ${dirTxt}.`,
+          };
+        }
+        return {
+          tone: "guide",
+          matched: false,
+          title: `🎯 Ajusta tus dedos para ${guideItem.id} · ${guideItem.shortName} ${guideItem.emoji}`,
+          hint: `${guideItem.cue}. Ahora se detectan ${m.totalExtendedCount} dedos extendidos (${right.gestureLabel}).`,
+        };
+      }
+    }
+
+    return {
+      tone: "guide",
+      matched: false,
+      title: `🎯 Practicando ${guideItem.id} · ${guideItem.shortName} ${guideItem.emoji}`,
+      hint: guideItem.cue,
+    };
+  }
+
+  // Modo Libre (sin objetivo seleccionado): muestra claramente qué ve la cámara
+  if (prog?.active && prog.command) {
+    const item = GESTURE_COACH_GUIDE.find((g) => g.command === prog.command);
+    return {
+      tone: prog.isStop ? "warn" : "confirming",
+      matched: true,
+      title: `${item?.emoji || "✨"} Confirmando ${item ? `${item.id} · ${item.shortName}` : prog.command} (${prog.percent}%)`,
+      hint: `¡Bien hecho! Mantén quieta la mano (${prog.elapsedMs}/${prog.thresholdMs} ms)...`,
+    };
+  }
+
+  if (evalResult?.command) {
+    const item = GESTURE_COACH_GUIDE.find((g) => g.command === evalResult.command);
+    return {
+      tone: "success",
+      matched: true,
+      title: `✅ Detectado: ${item ? `${item.id} · ${item.shortName} ${item.emoji}` : evalResult.command}`,
+      hint:
+        latched === evalResult.command
+          ? "Postura correcta y ya retenida (no envía duplicados). Puedes bajar la mano."
+          : "Postura reconocida correctamente.",
+    };
+  }
+
+  if (evalResult?.status === "NEUTRAL" && (evalResult.hands?.LEFT || evalResult.hands?.RIGHT)) {
+    return {
+      tone: "neutral",
+      matched: false,
+      title: "🟣 Mano en zona neutra (sin comando)",
+      hint: latched && latched !== "DETENER"
+        ? `Movimiento "${latched}" sigue retenido. Sube/inclina tu mano izq., cambia dedos con la der. o haz puño para parar.`
+        : "Toca cualquier tarjeta de la guía para practicar un movimiento paso a paso, o pulsa Calibrar (C).",
+    };
+  }
+
+  return {
+    tone: "neutral",
+    matched: false,
+    title: "✨ Guía Interactiva lista · Toca cualquier movimiento para practicarlo",
+    hint: latched && latched !== "DETENER"
+      ? `Estado retenido activo: ${latched}. Haz puño (150 ms) o pulsa DETENER para parar.`
+      : "Muestra una sola mano frente a la cámara. Los movimientos rápidos o lejanos se ignoran automáticamente.",
   };
 }

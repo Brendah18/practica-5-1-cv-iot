@@ -43,7 +43,7 @@ export function getCommandControllerTests() {
       },
     },
     {
-      name: "Hold-Time Debounce 350 ms y anti-ráfagas: ignora transiciones intermedias (<350 ms) y envía una sola vez",
+      name: "Hold-Time Debounce 450 ms, filtro de velocidad anti-movimientos ajenos y anti-ráfagas",
       fn: (assert) => {
         let clock = 1000;
         const sent = [];
@@ -62,28 +62,34 @@ export function getCommandControllerTests() {
         const evalFour = { command: "MOVER_DERECHA", status: "ACTIVE", priorityImmediate: false, gestureLabel: "4 dedos" };
         const evalAdelante = { command: "ADELANTE", status: "ACTIVE", priorityImmediate: false, gestureLabel: "Avance" };
 
-        // Transiciones rápidas de dedos (< 350 ms) -> deben ignorarse por completo (0 envíos)
+        // Transiciones rápidas de dedos (< 450 ms) -> deben ignorarse por completo (0 envíos)
         assert.equal(ctrl.processFrame(evalSpeed, 1000).action, "CONFIRMING");
-        assert.equal(ctrl.processFrame(evalSpeed, 1180).action, "CONFIRMING");
-        assert.equal(ctrl.processFrame(evalFour, 1220).action, "CONFIRMING");
-        assert.equal(ctrl.processFrame(evalFour, 1340).action, "CONFIRMING");
-        assert.equal(sent.length, 0, "Posturas intermedias <350 ms jamás deben disparar peticiones");
+        assert.equal(ctrl.processFrame(evalSpeed, 1250).action, "CONFIRMING");
+        assert.equal(ctrl.processFrame(evalFour, 1300).action, "CONFIRMING");
+        assert.equal(ctrl.processFrame(evalFour, 1500).action, "CONFIRMING");
+        assert.equal(sent.length, 0, "Posturas intermedias <450 ms jamás deben disparar peticiones");
 
-        // Postura objetivo sostenida >= 350 ms (1400 -> 1755 ms)
-        assert.equal(ctrl.processFrame(evalAdelante, 1400).action, "CONFIRMING");
-        assert.equal(ctrl.processFrame(evalAdelante, 1650).action, "CONFIRMING");
+        // Movimiento rápido de mano cruzando la pantalla -> pausado por filtro de velocidad
+        const moving1 = { command: "ADELANTE", status: "ACTIVE", priorityImmediate: false, gestureLabel: "Avance", hands: { LEFT: { metrics: { palmCenter: { x: 0.3, y: 0.5 } } }, RIGHT: null } };
+        const moving2 = { command: "ADELANTE", status: "ACTIVE", priorityImmediate: false, gestureLabel: "Avance", hands: { LEFT: { metrics: { palmCenter: { x: 0.55, y: 0.5 } } }, RIGHT: null } };
+        ctrl.processFrame(moving1, 1520);
+        assert.equal(ctrl.processFrame(moving2, 1570).action, "MOVING_TOO_FAST", "Movimiento rápido debe pausar confirmación");
+
+        // Postura objetivo sostenida quieta >= 450 ms (1600 -> 2060 ms)
+        assert.equal(ctrl.processFrame(evalAdelante, 1600).action, "CONFIRMING");
+        assert.equal(ctrl.processFrame(evalAdelante, 1900).action, "CONFIRMING");
         assert.ok(ctrl.getSnapshot().confirmProgress.percent > 60, "Debe reportar progreso visual de confirmación");
         assert.equal(sent.length, 0);
 
-        assert.equal(ctrl.processFrame(evalAdelante, 1755).action, "DISPATCHED");
+        assert.equal(ctrl.processFrame(evalAdelante, 2060).action, "DISPATCHED");
         assert.equal(sent.length, 1);
         assert.equal(sent[0].id_comando, 1);
         assert.equal(ctrl.ultimoComandoEnviado, "ADELANTE");
         assert.ok(sent[0].origen.length <= 30, "origen debe respetar max_length=30 del backend");
 
         // Fotogramas posteriores con el mismo gesto -> enclavado, 0 ráfagas
-        assert.equal(ctrl.processFrame(evalAdelante, 1800).action, "HOLD_ACTIVE");
-        assert.equal(ctrl.processFrame(evalAdelante, 2200).action, "HOLD_ACTIVE");
+        assert.equal(ctrl.processFrame(evalAdelante, 2120).action, "HOLD_ACTIVE");
+        assert.equal(ctrl.processFrame(evalAdelante, 2500).action, "HOLD_ACTIVE");
         assert.equal(sent.length, 1, "Prohibido enviar comandos repetidos por fotograma");
       },
     },
@@ -103,7 +109,7 @@ export function getCommandControllerTests() {
 
         const evalSubir = { command: "SUBIR_BRAZO", status: "ACTIVE", priorityImmediate: false, gestureLabel: "1 dedo" };
         ctrl.processFrame(evalSubir, 100);
-        ctrl.processFrame(evalSubir, 460);
+        ctrl.processFrame(evalSubir, 560);
         assert.equal(sent.length, 1);
         assert.equal(sent[0].nombre, "SUBIR_BRAZO");
         assert.equal(ctrl.ultimoComandoEnviado, "SUBIR_BRAZO");
@@ -111,7 +117,7 @@ export function getCommandControllerTests() {
         // Bajar mano / salir de cámara / zona neutra -> NO envía DETENER, mantiene estado retenido
         const noHands = { command: null, status: "NO_HANDS", priorityImmediate: false, gestureLabel: "Sin manos" };
         const neutral = { command: null, status: "NEUTRAL", priorityImmediate: false, gestureLabel: "Neutro" };
-        assert.equal(ctrl.processFrame(noHands, 500).action, "LATCH_RETAINED");
+        assert.equal(ctrl.processFrame(noHands, 600).action, "LATCH_RETAINED");
         assert.equal(ctrl.processFrame(noHands, 1500).action, "LATCH_RETAINED");
         assert.equal(ctrl.processFrame(neutral, 2500).action, "LATCH_RETAINED");
         assert.equal(ctrl.ultimoComandoEnviado, "SUBIR_BRAZO", "Debe mantener retenido SUBIR_BRAZO");
@@ -127,7 +133,7 @@ export function getCommandControllerTests() {
       },
     },
     {
-      name: "Paro rápido 120 ms (puño/conflicto sin duplicados) y botón STOP 0 ms; fail-safe desarma al caer WSS sin replay",
+      name: "Paro rápido 150 ms (puño/conflicto sin duplicados) y botón STOP 0 ms; fail-safe desarma al caer WSS sin replay",
       fn: (assert) => {
         const sent = [];
         const ctrl = new CommandController({
@@ -142,27 +148,27 @@ export function getCommandControllerTests() {
 
         const move = { command: "GIRAR_DERECHA", status: "ACTIVE", priorityImmediate: false, gestureLabel: "Giro Der" };
         ctrl.processFrame(move, 1000);
-        ctrl.processFrame(move, 1360);
+        ctrl.processFrame(move, 1460);
         assert.equal(sent.length, 1);
 
-        // Puño cerrado visual: requiere 120 ms (filtra glitches de 1 frame)
+        // Puño cerrado visual: requiere 150 ms (filtra glitches de 1 frame)
         const fist = { command: "DETENER", status: "PRIORITY_STOP", priorityImmediate: true, reason: "Puño cerrado" };
-        assert.equal(ctrl.processFrame(fist, 1400).action, "CONFIRMING_STOP");
-        assert.equal(ctrl.processFrame(fist, 1480).action, "CONFIRMING_STOP");
-        assert.equal(sent.length, 1, "Puño <120 ms todavía no debe disparar");
+        assert.equal(ctrl.processFrame(fist, 1500).action, "CONFIRMING_STOP");
+        assert.equal(ctrl.processFrame(fist, 1600).action, "CONFIRMING_STOP");
+        assert.equal(sent.length, 1, "Puño <150 ms todavía no debe disparar");
 
-        assert.equal(ctrl.processFrame(fist, 1525).action, "DISPATCH_PRIORITY_STOP");
+        assert.equal(ctrl.processFrame(fist, 1660).action, "DISPATCH_PRIORITY_STOP");
         assert.equal(sent.length, 2);
         assert.equal(sent[1].nombre, "DETENER");
         assert.equal(ctrl.ultimoComandoEnviado, "DETENER");
 
         // Seguir mostrando puño cuando ya está detenido -> cero envíos duplicados de DETENER
-        assert.equal(ctrl.processFrame(fist, 1700).action, "HOLD_STOP");
+        assert.equal(ctrl.processFrame(fist, 1800).action, "HOLD_STOP");
         assert.equal(sent.length, 2, "No debe spamear DETENER si ultimoComandoEnviado ya es DETENER");
 
         // Reanudar movimiento y simular caída de WSS -> desarma y envía STOP por API aún viva
         ctrl.processFrame(move, 2000);
-        ctrl.processFrame(move, 2360);
+        ctrl.processFrame(move, 2460);
         assert.equal(sent.length, 3);
 
         ctrl.setChannelHealth({ wsAvailable: false });
@@ -194,7 +200,7 @@ export function getCommandControllerTests() {
 
         const move = { command: "ADELANTE", status: "ACTIVE", priorityImmediate: false, gestureLabel: "Avance" };
         ctrl.processFrame(move, 100);
-        ctrl.processFrame(move, 460);
+        ctrl.processFrame(move, 560);
 
         await new Promise((r) => setTimeout(r, 30));
 
@@ -209,7 +215,7 @@ export function getCommandControllerTests() {
         const ctrl = new CommandController();
         ctrl.setArmed(true);
         ctrl.processFrame({ command: "BAJAR_BRAZO", status: "ACTIVE", priorityImmediate: false, gestureLabel: "2 dedos" }, 0);
-        ctrl.processFrame({ command: "BAJAR_BRAZO", status: "ACTIVE", priorityImmediate: false, gestureLabel: "2 dedos" }, 360);
+        ctrl.processFrame({ command: "BAJAR_BRAZO", status: "ACTIVE", priorityImmediate: false, gestureLabel: "2 dedos" }, 460);
 
         ctrl.recordWsEvent({
           evento: "MOVIMIENTO_INDIVIDUAL",
@@ -257,10 +263,10 @@ export function getCommandControllerTests() {
         ctrl.iniciar();
         assert.equal(ctrl.getSnapshot().systemState, "ARMADO");
 
-        // Iniciar envío lento de ADELANTE (350 ms) -> estado pasa a ENVIANDO
+        // Iniciar envío lento de ADELANTE (450 ms) -> estado pasa a ENVIANDO
         const move = { command: "ADELANTE", status: "ACTIVE", priorityImmediate: false, gestureLabel: "Avance" };
         ctrl.actualizar(move, 100);
-        ctrl.actualizar(move, 460);
+        ctrl.actualizar(move, 560);
         assert.equal(ctrl.getSnapshot().systemState, "ENVIANDO");
 
         // Ejecutar STOP prioritario inmediato (0 ms) mientras ADELANTE sigue en vuelo

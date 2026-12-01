@@ -150,7 +150,7 @@ export class HandTracker {
    * etiqueta de lateralidad física (IZQUIERDA/DERECHA) y zona muerta calibrada.
    * Nota: `evalResult.hands` ya viene en coordenadas visuales del usuario (espejo aplicado en GestureEngine).
    */
-  renderOverlay(evalResult, calibration, thresholds) {
+  renderOverlay(evalResult, calibration, thresholds, controllerSnap = null) {
     if (!this.canvas || !this.ctx) return;
     const ctx = this.ctx;
     const w = this.canvas.width;
@@ -159,19 +159,19 @@ export class HandTracker {
 
     if (w === 0 || h === 0) return;
 
-    // 1. Dibujar guía de zona muerta calibrada para mano izquierda (desplazamiento)
+    // 1. Dibujar guía visual direccional de zona muerta para mano izquierda (▲ ADELANTE / ▼ ATRÁS / ◀ IZQ / ▶ DER)
     if (calibration) {
       const cx = calibration.neutralCenter.x * w;
       const cy = calibration.neutralCenter.y * h;
-      const ry = (thresholds?.verticalEnterNorm ?? 0.09) * h;
+      const ry = Math.max(30, (thresholds?.verticalEnterNorm ?? 0.12) * h);
 
       ctx.save();
-      ctx.strokeStyle = calibration.calibrated ? "rgba(16, 185, 129, 0.55)" : "rgba(168, 85, 247, 0.35)";
-      ctx.fillStyle = calibration.calibrated ? "rgba(16, 185, 129, 0.08)" : "rgba(168, 85, 247, 0.05)";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = calibration.calibrated ? "rgba(16, 185, 129, 0.72)" : "rgba(168, 85, 247, 0.55)";
+      ctx.fillStyle = calibration.calibrated ? "rgba(16, 185, 129, 0.1)" : "rgba(168, 85, 247, 0.08)";
+      ctx.lineWidth = 2.2;
       ctx.setLineDash([6, 5]);
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(24, ry), 0, Math.PI * 2);
+      ctx.arc(cx, cy, ry, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
@@ -184,14 +184,73 @@ export class HandTracker {
       ctx.lineTo(cx, cy + 8);
       ctx.stroke();
 
-      ctx.font = "600 12px Nunito, system-ui, sans-serif";
-      ctx.fillStyle = calibration.calibrated ? "#059669" : "#7e22ce";
-      ctx.fillText(
-        calibration.calibrated ? "Zona neutra calibrada (Izq.)" : "Zona neutra base (sin calibrar)",
-        Math.max(10, cx - 80),
-        Math.max(18, cy - ry - 8)
-      );
+      // Etiquetas direccionales alrededor del círculo para saber exactamente dónde poner la mano izquierda
+      ctx.font = "800 11px Nunito, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      const drawDirBadge = (txt, bx, by, active) => {
+        const tw = ctx.measureText(txt).width + 12;
+        ctx.fillStyle = active ? "rgba(16, 185, 129, 0.92)" : "rgba(28, 12, 52, 0.74)";
+        roundRect(ctx, bx - tw / 2, by - 10, tw, 18, 9);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(txt, bx, by + 3);
+      };
+
+      const leftCmd = evalResult?.hands?.LEFT?.command;
+      drawDirBadge("▲ 01 ADELANTE", cx, Math.max(24, cy - ry - 14), leftCmd === "ADELANTE");
+      drawDirBadge("▼ 02 ATRÁS", cx, Math.min(h - 16, cy + ry + 18), leftCmd === "ATRAS");
+      drawDirBadge("◀ 03 IZQ", Math.max(44, cx - ry - 38), cy, leftCmd === "GIRAR_IZQUIERDA");
+      drawDirBadge("04 DER ▶", Math.min(w - 44, cx + ry + 38), cy, leftCmd === "GIRAR_DERECHA");
+
+      ctx.textAlign = "left";
       ctx.restore();
+    }
+
+    // 1B. Píldora HUD superior en vivo sobre el video (confirmando / retenido / movimiento rápido)
+    if (controllerSnap) {
+      const prog = controllerSnap.confirmProgress;
+      const latched = controllerSnap.ultimoComandoEnviado;
+      let hudText = "";
+      let hudBg = "rgba(38, 16, 66, 0.84)";
+      let hudBorder = "#f472b6";
+
+      if (controllerSnap.movingTooFast) {
+        hudText = "✋ Quieta un instante (movimiento rápido ignorado)";
+        hudBg = "rgba(146, 64, 14, 0.88)";
+        hudBorder = "#fbbf24";
+      } else if (prog?.active && prog.command) {
+        hudText = prog.isStop
+          ? `🛑 Confirmando STOP: DETENER (${prog.percent}%)`
+          : `✨ Confirmando: ${prog.label || prog.command} (${prog.percent}%)`;
+        hudBg = prog.isStop ? "rgba(190, 18, 60, 0.9)" : "rgba(126, 34, 206, 0.88)";
+        hudBorder = prog.isStop ? "#fda4af" : "#f9a8d4";
+      } else if (latched && latched !== "DETENER") {
+        hudText = `✅ ACTIVO (RETENIDO): ${latched}`;
+        hudBg = "rgba(6, 95, 70, 0.88)";
+        hudBorder = "#6ee7b7";
+      } else if (latched === "DETENER") {
+        hudText = "🛑 DETENIDO (13 · DETENER)";
+        hudBg = "rgba(159, 18, 57, 0.85)";
+        hudBorder = "#fda4af";
+      }
+
+      if (hudText) {
+        ctx.save();
+        ctx.font = "800 13px Nunito, system-ui, sans-serif";
+        const tw = ctx.measureText(hudText).width + 26;
+        const hx = Math.max(10, (w - tw) / 2);
+        const hy = 12;
+        ctx.fillStyle = hudBg;
+        roundRect(ctx, hx, hy, tw, 28, 14);
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = hudBorder;
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.fillText(hudText, hx + tw / 2, hy + 19);
+        ctx.restore();
+      }
     }
 
     if (!evalResult?.hands) return;

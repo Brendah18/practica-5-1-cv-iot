@@ -331,7 +331,118 @@ footer,
   color: #fdf2f8;
 }
 
-/* Indicador visual de confirmación (350 ms / 120 ms STOP) y estado retenido */
+/* Coach visual en vivo y cuadrícula interactiva de 13 gestos */
+.coach-box {
+  border-radius: 14px;
+  padding: 0.55rem 0.85rem;
+  border: 1.5px solid rgba(192, 132, 252, 0.4);
+  background: linear-gradient(135deg, #fdf4ff 0%, #fff1f7 100%);
+  color: #4c1d95;
+  transition: all 140ms ease;
+}
+
+.coach-box.coach-success {
+  background: linear-gradient(135deg, #dcfce7 0%, #ecfdf5 100%);
+  border-color: #10b981;
+  color: #065f46;
+}
+
+.coach-box.coach-confirming {
+  background: linear-gradient(135deg, #fce7f3 0%, #f3e8ff 100%);
+  border-color: #ec4899;
+  color: #831843;
+}
+
+.coach-box.coach-warn {
+  background: linear-gradient(135deg, #fef3c7 0%, #fff7ed 100%);
+  border-color: #f59e0b;
+  color: #78350f;
+}
+
+.coach-box.coach-guide {
+  background: linear-gradient(135deg, #e0f2fe 0%, #f5f3ff 100%);
+  border-color: #8b5cf6;
+  color: #3b0764;
+}
+
+.coach-gesture-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 0.45rem;
+}
+
+.coach-tile {
+  appearance: none;
+  border: 1.5px solid rgba(236, 72, 153, 0.25);
+  border-radius: 13px;
+  background: linear-gradient(155deg, #ffffff 0%, #fff8fc 100%);
+  padding: 0.45rem 0.5rem;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.coach-tile:hover {
+  border-color: #ec4899;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(236, 72, 153, 0.16);
+}
+
+.coach-tile.is-target {
+  border-color: #7c3aed;
+  background: linear-gradient(145deg, #f5f3ff 0%, #ede9fe 100%);
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.24);
+}
+
+.coach-tile.is-confirming {
+  border-color: #ec4899;
+  background: linear-gradient(145deg, #fce7f3 0%, #fdf2f8 100%);
+  box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.28);
+}
+
+.coach-tile.is-matched {
+  border-color: #10b981;
+  background: linear-gradient(145deg, #d1fae5 0%, #ecfdf5 100%);
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3);
+}
+
+.coach-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-bottom: 0.12rem;
+}
+
+.coach-tile-emoji {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.coach-tile-code {
+  font-size: 0.65rem;
+  font-weight: 900;
+  color: #7e22ce;
+  background: #f3e8ff;
+  border-radius: 999px;
+  padding: 0.08rem 0.38rem;
+}
+
+.coach-tile-name {
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: #3b0764;
+  line-height: 1.15;
+}
+
+.coach-tile-cue {
+  font-size: 0.65rem;
+  color: #6b5882;
+  line-height: 1.2;
+  margin-top: 0.12rem;
+}
+
+/* Indicador visual de confirmación (450 ms / 150 ms STOP) y estado retenido */
 .latch-banner {
   background: linear-gradient(135deg, #fff5fa 0%, #f5f3ff 100%);
   border: 1.5px solid rgba(236, 72, 153, 0.34);

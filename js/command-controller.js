@@ -59,16 +59,19 @@ export class CommandController {
     this.wsAvailable = false;
 
     // Parámetros ajustables de estabilidad, enclavamiento y seguridad
-    this.stableConfirmMs = SAFETY_DEFAULTS.STABLE_CONFIRM_MS; // 350 ms para comandos 01..12
-    this.stopConfirmMs = SAFETY_DEFAULTS.STOP_CONFIRM_MS; // 120 ms para puño visual 13 DETENER
+    this.stableConfirmMs = SAFETY_DEFAULTS.STABLE_CONFIRM_MS; // 450 ms para comandos 01..12
+    this.stopConfirmMs = SAFETY_DEFAULTS.STOP_CONFIRM_MS; // 150 ms para puño visual 13 DETENER
     this.latchMode = typeof deps.latchMode === "boolean" ? deps.latchMode : SAFETY_DEFAULTS.LATCH_MODE_DEFAULT;
+    this.maxPalmVelocityPerSec = SAFETY_DEFAULTS.MAX_PALM_VELOCITY_PER_SEC;
     this.lossTimeoutMs = SAFETY_DEFAULTS.TRACKING_LOSS_STOP_MS;
     this.discreteCooldownMs = SAFETY_DEFAULTS.DISCRETE_COOLDOWN_MS;
 
-    // Estado determinista de Hold-Time Debounce y progreso visual
+    // Estado determinista de Hold-Time Debounce, estabilidad de movimiento y progreso visual
     this.candidateCommand = null;
     this.candidateSinceMs = null;
     this.lossOrAmbiguousSinceMs = null;
+    this.movingTooFast = false;
+    this._prevPalmTrack = { side: null, x: null, y: null, ts: null };
     this.confirmProgress = createIdleConfirmProgress(this.stableConfirmMs);
 
     // Enclavamiento de Estado Único (State Latch) + trazabilidad separada
@@ -263,7 +266,42 @@ export class CommandController {
     this.candidateCommand = null;
     this.candidateSinceMs = null;
     this.lossOrAmbiguousSinceMs = null;
+    this.movingTooFast = false;
     this.confirmProgress = createIdleConfirmProgress(this.stableConfirmMs);
+  }
+
+  /**
+   * Filtro anti-movimientos ajenos: evalúa si la mano se está moviendo demasiado rápido
+   * (al saludar, rascarse o hablar) en fotogramas reales de video (<250 ms entre frames).
+   */
+  checkPalmVelocity(evalResult, timestampMs) {
+    const leftCenter = evalResult?.hands?.LEFT?.metrics?.palmCenter;
+    const rightCenter = evalResult?.hands?.RIGHT?.metrics?.palmCenter;
+    const side = leftCenter && !rightCenter ? "LEFT" : rightCenter && !leftCenter ? "RIGHT" : null;
+    const center = side === "LEFT" ? leftCenter : side === "RIGHT" ? rightCenter : null;
+
+    if (!center || !Number.isFinite(center.x) || !Number.isFinite(center.y)) {
+      this._prevPalmTrack = { side: null, x: null, y: null, ts: null };
+      this.movingTooFast = false;
+      return false;
+    }
+
+    const prev = this._prevPalmTrack;
+    let tooFast = false;
+    if (prev.side === side && prev.ts !== null && prev.x !== null && prev.y !== null) {
+      const dtMs = timestampMs - prev.ts;
+      if (dtMs > 5 && dtMs < 250) {
+        const dist = Math.hypot(center.x - prev.x, center.y - prev.y);
+        const velPerSec = dist / (dtMs / 1000);
+        if (velPerSec > this.maxPalmVelocityPerSec) {
+          tooFast = true;
+        }
+      }
+    }
+
+    this._prevPalmTrack = { side, x: center.x, y: center.y, ts: timestampMs };
+    this.movingTooFast = tooFast;
+    return tooFast;
   }
 
   updateConfirmProgress(commandName, elapsedMs, thresholdMs, isStop = false) {
@@ -293,9 +331,10 @@ export class CommandController {
   processFrame(evalResult, timestampMs = this.now()) {
     if (!evalResult) return { action: "NONE" };
 
-    // 1. Gesto de paro visual (Puño cerrado o conflicto simultáneo -> 13 DETENER con confirmación rápida 120 ms)
+    // 1. Gesto de paro visual (Puño cerrado o conflicto simultáneo -> 13 DETENER con confirmación rápida 150 ms)
     if (evalResult.priorityImmediate && evalResult.command === "DETENER") {
       this.lossOrAmbiguousSinceMs = null;
+      this.movingTooFast = false;
 
       // Si ya estamos detenidos, NO repetir envíos redundantes de DETENER
       if (this.ultimoComandoEnviado === "DETENER") {
@@ -355,9 +394,10 @@ export class CommandController {
       evalResult.status === "NEUTRAL" ||
       !evalResult.command
     ) {
-      // Cualquier gesto candidato incompleto (< 350 ms) se cancela de inmediato
+      // Cualquier gesto candidato incompleto (< 450 ms) se cancela de inmediato
       this.candidateCommand = null;
       this.candidateSinceMs = null;
+      this.movingTooFast = false;
       this.confirmProgress = createIdleConfirmProgress(this.stableConfirmMs);
 
       // MODO ENCLAVAMIENTO DE ESTADO ÚNICO (PREDETERMINADO):
@@ -402,6 +442,14 @@ export class CommandController {
     // 3. Gesto activo del catálogo (01..12)
     this.lossOrAmbiguousSinceMs = null;
     const targetCmd = evalResult.command;
+
+    // Filtro anti-movimientos ajenos: si la mano se está desplazando rápido, no avanzar confirmación
+    if (this.checkPalmVelocity(evalResult, timestampMs)) {
+      this.candidateCommand = null;
+      this.candidateSinceMs = null;
+      this.confirmProgress = createIdleConfirmProgress(this.stableConfirmMs);
+      return { action: "MOVING_TOO_FAST", command: this.ultimoComandoEnviado };
+    }
 
     // Enclavamiento de Estado Único: si ya es el último comando enviado, NO reenviar ni re-confirmar
     if (this.ultimoComandoEnviado === targetCmd) {
@@ -732,6 +780,7 @@ export class CommandController {
       ultimoComandoEnviado: this.ultimoComandoEnviado,
       activeCommand: this.activeCommand,
       candidateCommand: this.candidateCommand,
+      movingTooFast: this.movingTooFast,
       confirmProgress: { ...this.confirmProgress },
       stableConfirmMs: this.stableConfirmMs,
       stopConfirmMs: this.stopConfirmMs,

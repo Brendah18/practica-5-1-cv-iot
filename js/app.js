@@ -16,7 +16,7 @@ import {
 } from "./config.js";
 import { CameraManager } from "./camera.js";
 import { HandTracker } from "./hand-tracker.js";
-import { GestureEngine } from "./gesture-engine.js";
+import { GestureEngine, GESTURE_COACH_GUIDE, getCoachFeedback } from "./gesture-engine.js";
 import { CommandController } from "./command-controller.js";
 import { ApiClient } from "./api-client.js";
 import { WsClient } from "./ws-client.js";
@@ -67,8 +67,25 @@ class CvLabApp {
     this.rafId = null;
     this.healthTimer = null;
     this.lastRawHands = [];
+    this.lastEvalResult = null;
+    this.practiceTargetCommand = null;
     this.fpsSamples = [];
     this.lastFpsUiUpdate = 0;
+  }
+
+  refreshCoachUi(evalResult = this.lastEvalResult, snap = this.controller.getSnapshot()) {
+    const fb = getCoachFeedback(
+      evalResult,
+      this.practiceTargetCommand,
+      this.gestureEngine.getThresholds(),
+      snap
+    );
+    this.ui.renderCoachFeedback(fb, {
+      targetCommand: this.practiceTargetCommand,
+      detectedCommand: evalResult?.command || null,
+      confirmingCommand: snap?.confirmProgress?.active ? snap.confirmProgress.command : null,
+      latchedCommand: snap?.ultimoComandoEnviado || null,
+    });
   }
 
   async init() {
@@ -78,6 +95,11 @@ class CvLabApp {
     this.ui.renderControllerSnapshot(this.controller.getSnapshot());
     this.ui.setCameraRunning(false);
     this.ui.setMediaPipeStatus("Sin cargar (se inicializa al iniciar cámara)");
+    this.ui.initCoachGrid(GESTURE_COACH_GUIDE, (cmd) => {
+      this.practiceTargetCommand = this.practiceTargetCommand === cmd ? null : cmd;
+      this.refreshCoachUi();
+    });
+    this.refreshCoachUi(null, this.controller.getSnapshot());
 
     this.bindEvents();
     this.bindLifecycleSafetyHooks();
@@ -263,6 +285,10 @@ class CvLabApp {
 
     // Consola
     this.ui.el.btnClearConsole?.addEventListener("click", () => this.ui.clearConsole());
+    this.ui.el.btnCoachClear?.addEventListener("click", () => {
+      this.practiceTargetCommand = null;
+      this.refreshCoachUi();
+    });
 
     // Simulador funcional rápido (permite probar máquina de estados, conflicto, pérdida y envío REST/WSS sin cámara)
     this.ui.el.simButtons?.forEach((btn) => {
@@ -406,14 +432,18 @@ class CvLabApp {
           if (detection) {
             this.lastRawHands = detection.hands;
             const evalResult = this.gestureEngine.evaluate(detection.hands);
+            this.lastEvalResult = evalResult;
+            this.ui.renderVisionEvaluation(evalResult);
+            this.controller.processFrame(evalResult, nowMs);
+            const snap = this.controller.getSnapshot();
             this.tracker.renderOverlay(
               evalResult,
               this.gestureEngine.getCalibration(),
-              this.gestureEngine.getThresholds()
+              this.gestureEngine.getThresholds(),
+              snap
             );
-            this.ui.renderVisionEvaluation(evalResult);
-            this.controller.processFrame(evalResult, nowMs);
-            this.ui.renderLatchAndConfirmBar(this.controller.getSnapshot());
+            this.ui.renderLatchAndConfirmBar(snap);
+            this.refreshCoachUi(evalResult, snap);
 
             // Cálculo ligero de FPS reales de inferencia
             this.fpsSamples.push(nowMs);
@@ -541,11 +571,14 @@ class CvLabApp {
       reason: `Simulación funcional de ${gestureKey}`,
       hands: { LEFT: null, RIGHT: null },
     };
+    this.lastEvalResult = activeEval;
     this.ui.renderVisionEvaluation(activeEval);
-    // Simular estabilidad completa >= stableConfirmMs (350 ms predeterminado)
+    // Simular estabilidad completa >= stableConfirmMs (450 ms predeterminado)
     this.controller.processFrame(activeEval, t0);
     this.controller.processFrame(activeEval, t0 + this.controller.stableConfirmMs + 15);
-    this.ui.renderLatchAndConfirmBar(this.controller.getSnapshot());
+    const snap = this.controller.getSnapshot();
+    this.ui.renderLatchAndConfirmBar(snap);
+    this.refreshCoachUi(activeEval, snap);
   }
 }
 

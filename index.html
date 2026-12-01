@@ -164,11 +164,24 @@
               </div>
             </div>
 
-            <!-- INDICADOR VISUAL: CONFIRMACIÓN (350 ms / 120 ms STOP) Y ESTADO RETENIDO -->
+            <!-- GUÍA COACH EN VIVO (TE DICE SI ESTÁS HACIENDO BIEN EL MOVIMIENTO) -->
+            <div id="coach-feedback-box" class="coach-box coach-neutral mb-2" role="status" aria-live="polite">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                  <div id="lbl-coach-title" class="fw-bold small">✨ Guía Interactiva lista · Toca cualquier movimiento abajo para practicarlo</div>
+                  <div id="lbl-coach-hint" class="small" style="opacity: 0.9;">Muestra una sola mano frente a la cámara. Los movimientos rápidos o lejanos se ignoran automáticamente.</div>
+                </div>
+                <button id="btn-coach-clear" type="button" class="btn btn-xs btn-kawaii-soft py-0 px-2 small d-none">
+                  Modo libre
+                </button>
+              </div>
+            </div>
+
+            <!-- INDICADOR VISUAL: CONFIRMACIÓN (450 ms / 150 ms STOP) Y ESTADO RETENIDO -->
             <div id="latch-banner" class="latch-banner mb-2" role="status" aria-live="polite">
               <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
                 <div id="lbl-latch-status" class="fw-bold small" style="color: #4c1d95;">
-                  SIN COMANDO ACTIVO · Mantén un gesto 350 ms para confirmar (puño 120 ms)
+                  SIN COMANDO ACTIVO · Mantén un gesto 450 ms para confirmar (puño 150 ms)
                 </div>
                 <span id="lbl-confirm-status" class="badge badge-pastel-lilac rounded-pill">En espera</span>
               </div>
@@ -288,12 +301,26 @@
       <!-- COLUMNA DERECHA (5 cols desktop): UMBRALES + MAPA 21 LANDMARKS + TABLA + SIMULADOR + CONTRATOS -->
       <div class="col-12 col-xl-5 d-flex flex-column gap-3">
 
+        <!-- GUÍA VISUAL INTERACTIVA (ILUMINA EN VIVO EL GESTO QUE HACES Y PERMITE PRACTICARLO) -->
+        <section class="cv-card" aria-labelledby="title-coach-grid">
+          <div class="cv-card-header">
+            <h2 id="title-coach-grid" class="cv-card-title">
+              <i class="bi bi-stars" style="color: #ec4899;"></i>
+              Guía Visual de Movimientos (Toca uno para practicar) 💖
+            </h2>
+            <span class="small fw-bold" style="color: #7e22ce;">Se ilumina en verde al hacerlo bien</span>
+          </div>
+          <div class="p-3">
+            <div id="coach-gesture-grid" class="coach-gesture-grid" role="group" aria-label="Guía interactiva de los 13 gestos"></div>
+          </div>
+        </section>
+
         <!-- UMBRALES Y TEMPORIZADORES AJUSTABLES -->
         <section class="cv-card" aria-labelledby="title-thresholds">
           <div class="cv-card-header">
             <h2 id="title-thresholds" class="cv-card-title">
               <i class="bi bi-sliders" style="color: #ec4899;"></i>
-              Umbrales &amp; Tiempos de Seguridad ✨
+              Sensibilidad &amp; Filtro Anti-Movimientos Ajenos ✨
             </h2>
             <a href="./tests/test-runner.html" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-kawaii-pink py-0 px-3">
               <i class="bi bi-check2-circle me-1"></i>Pruebas unitarias
@@ -304,9 +331,9 @@
               <div class="col-12 col-sm-6">
                 <label for="range-stable-ms" class="form-label small fw-bold d-flex justify-content-between mb-1">
                   <span>Confirmación estable (01–12)</span>
-                  <span id="val-stable-ms" style="color: #be185d;">350 ms</span>
+                  <span id="val-stable-ms" style="color: #be185d;">450 ms</span>
                 </label>
-                <input id="range-stable-ms" type="range" class="form-range" min="150" max="700" step="25" value="350" />
+                <input id="range-stable-ms" type="range" class="form-range" min="200" max="800" step="25" value="450" />
               </div>
 
               <div class="col-12 col-sm-6">
@@ -321,7 +348,7 @@
                 <div class="form-check form-switch small">
                   <input class="form-check-input" type="checkbox" role="switch" id="chk-latch-mode" checked />
                   <label class="form-check-label fw-bold" for="chk-latch-mode" style="color: #581c87;">
-                    Enclavamiento de Estado Único (Retener comando al bajar la mano · STOP solo con puño 120 ms o botón)
+                    Enclavamiento de Estado Único (Retener comando al bajar la mano · STOP solo con puño 150 ms o botón)
                   </label>
                 </div>
               </div>
@@ -329,9 +356,9 @@
               <div class="col-12 col-sm-6">
                 <label for="range-tilt-deg" class="form-label small fw-bold d-flex justify-content-between mb-1">
                   <span>Inclinación izq./der. (0→9)</span>
-                  <span id="val-tilt-deg" style="color: #7e22ce;">±22°</span>
+                  <span id="val-tilt-deg" style="color: #7e22ce;">±25°</span>
                 </label>
-                <input id="range-tilt-deg" type="range" class="form-range" min="14" max="40" step="2" value="22" />
+                <input id="range-tilt-deg" type="range" class="form-range" min="16" max="42" step="2" value="25" />
               </div>
 
               <div class="col-12 col-sm-6">

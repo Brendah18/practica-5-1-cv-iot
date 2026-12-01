@@ -81,6 +81,11 @@ export class UiController {
       lblConfirmStatus: document.getElementById("lbl-confirm-status"),
       barConfirmProgress: document.getElementById("bar-confirm-progress"),
       chkLatchMode: document.getElementById("chk-latch-mode"),
+      coachBox: document.getElementById("coach-feedback-box"),
+      lblCoachTitle: document.getElementById("lbl-coach-title"),
+      lblCoachHint: document.getElementById("lbl-coach-hint"),
+      btnCoachClear: document.getElementById("btn-coach-clear"),
+      coachGrid: document.getElementById("coach-gesture-grid"),
 
       // Telemetría de manos (Izquierda / Derecha) con coordenadas x,y,z
       leftHandBadge: document.getElementById("left-hand-badge"),
@@ -571,6 +576,90 @@ export class UiController {
         this.el.barConfirmProgress.classList.add("bar-latched");
       } else if (!prog.active && latched === "DETENER") {
         this.el.barConfirmProgress.classList.add("bar-stop");
+      }
+    }
+  }
+
+  /**
+   * Construye la cuadrícula visual interactiva de los 13 gestos usando solo DOM seguro (createElement/textContent).
+   */
+  initCoachGrid(guideList, onSelectTarget) {
+    if (!this.el.coachGrid || !Array.isArray(guideList)) return;
+    this.coachTileMap = new Map();
+    while (this.el.coachGrid.firstChild) {
+      this.el.coachGrid.removeChild(this.el.coachGrid.firstChild);
+    }
+
+    for (const item of guideList) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "coach-tile";
+      btn.setAttribute("data-coach-cmd", item.command);
+
+      const top = document.createElement("div");
+      top.className = "coach-tile-top";
+
+      const emoji = document.createElement("span");
+      emoji.className = "coach-tile-emoji";
+      emoji.textContent = item.emoji;
+
+      const code = document.createElement("span");
+      code.className = "coach-tile-code";
+      code.textContent = `${item.id} · ${item.hand === "LEFT" ? "IZQ" : item.hand === "RIGHT" ? "DER" : "STOP"}`;
+
+      top.appendChild(emoji);
+      top.appendChild(code);
+
+      const name = document.createElement("div");
+      name.className = "coach-tile-name";
+      name.textContent = item.shortName;
+
+      const cue = document.createElement("div");
+      cue.className = "coach-tile-cue";
+      cue.textContent = item.cue;
+
+      btn.appendChild(top);
+      btn.appendChild(name);
+      btn.appendChild(cue);
+
+      btn.addEventListener("click", () => {
+        if (typeof onSelectTarget === "function") onSelectTarget(item.command);
+      });
+
+      this.el.coachGrid.appendChild(btn);
+      this.coachTileMap.set(item.command, btn);
+    }
+  }
+
+  /**
+   * Actualiza la tarjeta de Coach en vivo y resalta la tarjeta activa/confirmando/objetivo.
+   */
+  renderCoachFeedback(feedback, { targetCommand = null, detectedCommand = null, confirmingCommand = null, latchedCommand = null } = {}) {
+    if (this.el.coachBox && feedback) {
+      const toneClass = {
+        success: "coach-success",
+        confirming: "coach-confirming",
+        warn: "coach-warn",
+        guide: "coach-guide",
+        neutral: "coach-neutral",
+      }[feedback.tone] || "coach-neutral";
+      this.el.coachBox.className = `coach-box ${toneClass} mb-2`;
+    }
+    if (this.el.lblCoachTitle && feedback) {
+      this.el.lblCoachTitle.textContent = feedback.title;
+    }
+    if (this.el.lblCoachHint && feedback) {
+      this.el.lblCoachHint.textContent = feedback.hint;
+    }
+    if (this.el.btnCoachClear) {
+      this.el.btnCoachClear.classList.toggle("d-none", !targetCommand);
+    }
+
+    if (this.coachTileMap) {
+      for (const [cmd, tile] of this.coachTileMap.entries()) {
+        tile.classList.toggle("is-target", cmd === targetCommand);
+        tile.classList.toggle("is-confirming", cmd === confirmingCommand);
+        tile.classList.toggle("is-matched", cmd === latchedCommand || (cmd === detectedCommand && !confirmingCommand));
       }
     }
   }
